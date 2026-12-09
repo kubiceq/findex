@@ -1,0 +1,7 @@
+venv/
+.idea/
+data/
+__pycache__/
+*.zip
+*_rendered.html
+cache.json

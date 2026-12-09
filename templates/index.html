@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F-Index — NHL Team Rankings</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f7f6f2;
+      --surface:   #ffffff;
+      --border:    rgba(0,0,0,0.09);
+      --text:      #1a1917;
+      --muted:     #6b6a67;
+      --faint:     #b0afa9;
+      --primary:   #01696f;
+      --primary-bg:#e6f2f2;
+      --blue:      #1a5fa8;
+      --blue-bg:   #deeaf8;
+      --row-hover: #f0f7f7;
+      --radius:    6px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    .head-left { display: flex; align-items: center; gap: 20px; }
+    nav { display: flex; gap: 14px; font-size: 13px; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a.active { color: var(--primary); font-weight: 600; }
+    #updated { font-size: 12px; color: var(--muted); }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    .controls-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+    .controls-card h2 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .checkbox-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+    }
+    .stat-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      user-select: none;
+    }
+    .stat-toggle input[type="checkbox"] {
+      width: 15px; height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 99px;
+      letter-spacing: 0.03em;
+    }
+    .badge.all { background: var(--primary-bg); color: var(--primary); }
+
+    .legend {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-top: 12px;
+      font-size: 13px;
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 6px 16px;
+    }
+    .legend p { grid-column: 1 / -1; color: var(--muted); }
+    .legend dt { font-weight: 700; }
+    .legend dt .muted { font-weight: 400; color: var(--muted); font-size: 12px; }
+    .legend dd { color: var(--muted); }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      margin-top: 36px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      background: #f2f1ee;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th.num { text-align: right; }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 120ms;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--row-hover); }
+    td { padding: 7px 12px; white-space: nowrap; }
+    td.num { text-align: right; }
+    td.muted { color: var(--muted); font-size: 12px; }
+    td.off { color: var(--faint); }
+
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .rank-top    { background: #d4edda; color: #155724; }
+    .rank-mid    { background: #fff3cd; color: #856404; }
+    .rank-bottom { background: #f8d7da; color: #721c24; }
+
+    .bar-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .bar {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--primary);
+      opacity: 0.7;
+    }
+    .na { color: var(--faint); font-style: italic; }
+
+    #no-stats-msg {
+      padding: 16px;
+      color: var(--muted);
+      font-style: italic;
+      display: none;
+    }
+
+    .window-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .window-row h2 { margin: 0; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .seg button {
+      font: inherit; font-size: 13px;
+      padding: 5px 12px;
+      border: none; border-right: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      cursor: pointer;
+    }
+    .seg button:last-child { border-right: none; }
+    .seg button.on { background: var(--primary); color: #fff; font-weight: 600; }
+    .window-note { font-size: 12px; color: var(--muted); }
+
+    .movers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .mover-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+    .mover-card h3 {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--muted); margin-bottom: 8px;
+    }
+    .mover-card ol { list-style: none; display: grid; gap: 4px; font-size: 13px; }
+    .mover-card li { display: flex; justify-content: space-between; gap: 8px; }
+    .muted { color: var(--muted); }
+
+    .delta { font-size: 12px; font-weight: 600; }
+    .delta.up   { color: #1e7b34; }
+    .delta.down { color: #b02a37; }
+    .delta.flat { color: var(--faint); font-weight: 400; }
+
+    .form { display: inline-flex; gap: 3px; vertical-align: middle; }
+    .form i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+    .form i.W   { background: #2f9e4f; }
+    .form i.OTL { background: #e0a800; }
+    .form i.L   { background: #d64550; }
+
+    .spark { display: block; margin-left: auto; }
+    .spark path { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-linejoin: round; }
+    .spark circle { fill: var(--primary); }
+
+    @media (max-width: 600px) {
+      .movers { grid-template-columns: 1fr; }
+      header { padding: 12px 16px; }
+      .legend { grid-template-columns: 1fr; padding: 12px 16px; }
+      .legend dd { margin-bottom: 6px; }
+      .controls-card { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="head-left">
+    <h1>F-Index</h1>
+    <nav>
+      <a href="/" class="active">F-Index</a>
+      <a href="/standings">Tabuľka bez remíz</a>
+      <a href="/injuries">Zranení</a>
+      <a href="/goalies">Brankári</a>
+    </nav>
+  </div>
+  <span id="updated">Načítavam...</span>
+</header>
+
+<main>
+
+  <div class="controls-card">
+    <h2>Komponenty F-Indexu</h2>
+    <div class="checkbox-grid">
+      <label class="stat-toggle" title="Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.">
+        <input type="checkbox" id="chk_ppPct" checked>
+        <span>PP%</span><span class="badge all">All-sit</span>
+      </label>
+      <label class="stat-toggle" title="Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.">
+        <input type="checkbox" id="chk_pkPct" checked>
+        <span>PK%</span><span class="badge all">All-sit</span>
+      </label>
+      <label class="stat-toggle" title="Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.">
+        <input type="checkbox" id="chk_trailWinPct" checked>
+        <span>Výhra po zaostávaní</span><span class="badge all">All-sit</span>
+      </label>
+      <label class="stat-toggle" title="Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.">
+        <input type="checkbox" id="chk_svPct" checked>
+        <span>SV%</span><span class="badge all">All-sit</span>
+      </label>
+    </div>
+    <div class="window-row">
+      <h2>Obdobie</h2>
+      <div class="seg" id="window-seg">
+        <button data-n="0">Celá sezóna</button>
+        <button data-n="15">Posledných 15</button>
+        <button data-n="10">Posledných 10</button>
+        <button data-n="5">Posledných 5</button>
+      </div>
+      <span class="window-note" id="window-note"></span>
+    </div>
+  </div>
+
+  <div class="movers" id="movers"></div>
+
+  <h2 class="section-title" id="main-title">F-Index — Celkové poradie</h2>
+  <div class="table-wrap">
+    <p id="no-stats-msg">Žiadne štatistiky nie sú vybrané. Zaškrtni aspoň jednu.</p>
+    <table id="main-table">
+      <thead>
+      <tr>
+        <th>#</th>
+        <th class="num" id="delta-head">Δ</th>
+        <th>Tím</th>
+        <th title="Výsledky v zápasoch zvoleného obdobia (max. 10 posledných): zelená = výhra, žltá = prehra po predĺžení/nájazdoch, červená = prehra">Forma</th>
+        <th class="num" title="Priemer poradí v zaškrtnutých štatistikách">F-Index skóre</th>
+        <th class="num" title="Poradie v PP% — Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.">PP%</th>
+        <th class="num" title="Poradie v PK% — Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.">PK%</th>
+        <th class="num" title="Poradie vo výhrach po zaostávaní — Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.">Trail W%</th>
+        <th class="num" title="Poradie v SV% — Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.">SV%</th>
+        <th class="num" title="Poradie vo F-Indexe (zvolené obdobie) po každom z posledných 10 zápasov — hore = 1. miesto">Vývoj</th>
+      </tr>
+      </thead>
+      <tbody id="main-tbody"></tbody>
+    </table>
+  </div>
+
+  <dl class="legend">
+    <p>Čísla v stĺpcoch sú poradie tímu v danej štatistike (1. = najlepší v lige). F-Index skóre je priemer poradí zaškrtnutých štatistík — čím nižšie, tým lepšie. Pri voľbe „Posledných N“ sa všetko počíta len z posledných N zápasov každého tímu.</p>
+    <p>Δ pri celej sezóne = posun v poradí za posledných 5 zápasov. Δ pri posledných N zápasoch = o koľko miest je tím teraz lepší (▲) alebo horší (▼) než za celú sezónu. Vývoj = poradie po každom z posledných 10 zápasov.</p>
+    <dt>PP% <span class="muted">Power play</span></dt>
+    <dd>Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.</dd>
+    <dt>PK% <span class="muted">Penalty kill</span></dt>
+    <dd>Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.</dd>
+    <dt>Trail W% <span class="muted">Výhra po zaostávaní</span></dt>
+    <dd>Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.</dd>
+    <dt>SV% <span class="muted">Save %</span></dt>
+    <dd>Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.</dd>
+  </dl>
+
+  <h2 class="section-title">Power Play %</h2>
+  <div class="table-wrap">
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">PP%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+      <tbody id="pp-tbody"></tbody></table>
+  </div>
+
+  <h2 class="section-title">Penalty Kill %</h2>
+  <div class="table-wrap">
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">PK%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+      <tbody id="pk-tbody"></tbody></table>
+  </div>
+
+  <h2 class="section-title">Výhra po zaostávaní</h2>
+  <div class="table-wrap">
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Trail W%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+      <tbody id="trail-tbody"></tbody></table>
+  </div>
+
+  <h2 class="section-title">Save % (brankári)</h2>
+  <div class="table-wrap">
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">SV%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+      <tbody id="sv-tbody"></tbody></table>
+  </div>
+
+</main>
+
+<script>
+  const STAT_DEFS = [
+    { id: "chk_ppPct",       key: "ppPct",       label: "PP%",      tbody: "pp-tbody",    sample: ["ppG", "ppO"] },
+    { id: "chk_pkPct",       key: "pkPct",       label: "PK%",      tbody: "pk-tbody",    sample: ["pkGA", "pkTS"] },
+    { id: "chk_trailWinPct", key: "trailWinPct", label: "Trail W%", tbody: "trail-tbody", sample: ["trW", "trN"] },
+    { id: "chk_svPct",       key: "svPct",       label: "SV%",      tbody: "sv-tbody",    sample: ["sv", "sa"] },
+  ];
+  const SPARK_POINTS = 10;
+  const SEASON_DELTA_GAMES = 5;
+
+  let rawTeams = [];
+  let windowN = 0;  // 0 = whole season
+  try { windowN = parseInt(localStorage.getItem("findexWindow")) || 0; } catch (e) {}
+  const urlN = new URLSearchParams(location.search).get("n");
+  if (urlN !== null) windowN = parseInt(urlN) || 0;
+
+  function rankClass(rank, total) {
+    const pct = rank / total;
+    if (pct <= 0.25) return "rank-top";
+    if (pct <= 0.75) return "rank-mid";
+    return "rank-bottom";
+  }
+
+  // stats over a team's last n games (0 = all), ignoring its most recent `offset` games
+  function windowStats(team, n, offset = 0) {
+    const all = team.games || [];
+    const upto = all.slice(0, Math.max(0, all.length - offset));
+    const games = n ? upto.slice(-n) : upto;
+    const sum = f => games.reduce((a, g) => a + (g[f] || 0), 0);
+    const ratio = (a, b) => b ? a / b : null;
+    const s = { games };
+    ["ppG", "ppO", "pkGA", "pkTS", "trW", "trN", "sv", "sa"].forEach(f => s[f] = sum(f));
+    s.ppPct = ratio(s.ppG, s.ppO);
+    s.pkPct = s.pkTS ? 1 - s.pkGA / s.pkTS : null;
+    s.trailWinPct = ratio(s.trW, s.trN);
+    s.svPct = ratio(s.sv, s.sa);
+    return s;
+  }
+
+  function activeStats() {
+    return STAT_DEFS.filter(s => document.getElementById(s.id)?.checked);
+  }
+
+  // F-Index of the whole league over one window, sorted by F-Index rank
+  function computeFIndex(n, offset = 0) {
+    const active = activeStats();
+    const result = rawTeams.map(t => ({ ...t, ...windowStats(t, n, offset) }));
+
+    // rank every stat so the table can show all of them; only the active ones count
+    STAT_DEFS.forEach(({ key }) => {
+      const valid = result.filter(t => t[key] != null).sort((a, b) => b[key] - a[key]);
+      const rankMap = {};
+      valid.forEach((t, i) => rankMap[t.teamId] = i + 1);
+      const fallback = valid.length + 1;
+      result.forEach(t => t[`_r_${key}`] = rankMap[t.teamId] ?? fallback);
+    });
+
+    result.forEach(t => {
+      const ranks = active.map(s => t[`_r_${s.key}`]);
+      t.findexScore = ranks.length ? ranks.reduce((a, b) => a + b, 0) / ranks.length : 0;
+    });
+    result.sort((a, b) => a.findexScore - b.findexScore);
+    result.forEach((t, i) => t.findexRank = i + 1);
+    return result;
+  }
+
+  function rankMapOf(list) {
+    const m = {};
+    list.forEach(t => m[t.teamId] = t.findexRank);
+    return m;
+  }
+
+  function minMax(teams, key) {
+    const vals = teams.map(t => t[key]).filter(v => v != null);
+    if (vals.length === 0) return [0, 1];
+    return [Math.min(...vals), Math.max(...vals)];
+  }
+
+  function fmtPct(v) {
+    return v == null ? '<span class="na">—</span>' : (v * 100).toFixed(1) + "%";
+  }
+
+  function barHtml(val, min, max) {
+    if (val == null) return '<span class="na">—</span>';
+    const pct = Math.max(0, Math.min(100, ((val - min) / (max - min || 1)) * 100));
+    return `<div class="bar-cell"><div class="bar" style="width:${pct.toFixed(0)}px;max-width:80px"></div><span>${fmtPct(val)}</span></div>`;
+  }
+
+  function deltaHtml(d, title = "") {
+    if (d == null || Number.isNaN(d)) return '<span class="delta flat">—</span>';
+    if (d === 0) return `<span class="delta flat" title="${title}">=</span>`;
+    return `<span class="delta ${d > 0 ? "up" : "down"}" title="${title}">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</span>`;
+  }
+
+  function formHtml(games) {
+    return `<span class="form">${games.slice(-10).map(g =>
+      `<i class="${g.res}" title="${g.date} ${g.home ? "vs" : "@"} ${g.opp} ${g.gf}:${g.ga}${g.res === "OTL" ? " (pp/sn)" : ""}"></i>`
+    ).join("")}</span>`;
+  }
+
+  function sparkHtml(ranks, total) {
+    const pts = ranks.filter(r => r != null);
+    if (pts.length < 2) return "";
+    const w = 80, h = 22, pad = 3;
+    const x = i => pad + i * (w - 2 * pad) / (pts.length - 1);
+    const y = r => pad + (r - 1) * (h - 2 * pad) / Math.max(1, total - 1);
+    const d = pts.map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r).toFixed(1)}`).join("");
+    const last = pts.length - 1;
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
+      + `<title>${pts.map(r => r + ".").join(" → ")}</title>`
+      + `<path d="${d}"/><circle cx="${x(last).toFixed(1)}" cy="${y(pts[last]).toFixed(1)}" r="2.2"/></svg>`;
+  }
+
+  function renderMainTable() {
+    const tbody = document.getElementById("main-tbody");
+    const noMsg = document.getElementById("no-stats-msg");
+    const table = document.getElementById("main-table");
+    const movers = document.getElementById("movers");
+
+    const active = activeStats();
+    if (active.length === 0) {
+      tbody.innerHTML = "";
+      movers.innerHTML = "";
+      noMsg.style.display = "block";
+      table.style.display = "none";
+      return;
+    }
+    noMsg.style.display = "none";
+    table.style.display = "";
+
+    const computed = computeFIndex(windowN);
+    const total = computed.length;
+
+    // Δ: last-N window vs whole season, or season-to-date vs SEASON_DELTA_GAMES games ago
+    const baseline = rankMapOf(computeFIndex(0, windowN ? 0 : SEASON_DELTA_GAMES));
+    const deltaTitle = windowN ? "Poradie za sezónu mínus poradie za zvolené obdobie" : `Posun v poradí za posledných ${SEASON_DELTA_GAMES} zápasov`;
+    document.getElementById("delta-head").textContent = windowN ? "Δ vs sezóna" : `Δ ${SEASON_DELTA_GAMES} z.`;
+    document.getElementById("main-title").textContent = `F-Index — ${windowN ? `Posledných ${windowN} zápasov` : "Celkové poradie"}`;
+
+    // sparkline: the same window recomputed as of each of the last SPARK_POINTS games
+    const history = [];
+    for (let k = SPARK_POINTS - 1; k >= 1; k--) history.push({ k, ranks: rankMapOf(computeFIndex(windowN, k)) });
+
+    computed.forEach(t => {
+      const played = rawTeams.find(r => r.teamId === t.teamId).games?.length || 0;
+      t.delta = played > (windowN ? 0 : SEASON_DELTA_GAMES) ? baseline[t.teamId] - t.findexRank : null;
+      t.spark = [...history.map(h => played > h.k ? h.ranks[t.teamId] : null), t.findexRank];
+    });
+
+    tbody.innerHTML = computed.map(t => `<tr>
+      <td><span class="rank-pill ${rankClass(t.findexRank, total)}">${t.findexRank}</span></td>
+      <td class="num">${deltaHtml(t.delta, deltaTitle)}</td>
+      <td><strong>${t.teamAbbrev}</strong> <span class="muted">${t.teamFullName}</span></td>
+      <td>${formHtml(t.games)}</td>
+      <td class="num">${t.findexScore.toFixed(2)}</td>
+      ${STAT_DEFS.map(s => `<td class="num${active.includes(s) ? "" : " off"}">${t[`_r_${s.key}`]}.</td>`).join("")}
+      <td class="num">${sparkHtml(t.spark, total)}</td>
+    </tr>`).join("");
+
+    renderMovers(computed, windowN ? "oproti sezóne" : `za ${SEASON_DELTA_GAMES} zápasov`);
+  }
+
+  function renderMovers(computed, label) {
+    const up = computed.filter(t => t.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 5);
+    const down = computed.filter(t => t.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 5);
+    const list = ts => ts.length
+      ? ts.map(t => `<li><span><strong>${t.teamAbbrev}</strong> <span class="muted">${t.findexRank}. miesto</span></span>${deltaHtml(t.delta)}</li>`).join("")
+      : '<li class="muted">—</li>';
+    document.getElementById("movers").innerHTML = `
+      <div class="mover-card"><h3>Najväčšie zlepšenie ${label}</h3><ol>${list(up)}</ol></div>
+      <div class="mover-card"><h3>Najväčší prepad ${label}</h3><ol>${list(down)}</ol></div>`;
+  }
+
+  function renderSubTable({ tbody, key, sample }) {
+    const teams = rawTeams.map(t => ({ ...t, ...windowStats(t, windowN), season: t[key] }));
+    const sorted = teams.filter(t => t[key] != null).sort((a, b) => b[key] - a[key]);
+    const total = sorted.length;
+    const [mn, mx] = minMax(teams, key);
+    const [a, b] = sample;
+
+    document.getElementById(tbody).innerHTML = sorted.map((t, i) => {
+      const rank = i + 1;
+      const diff = windowN && t.season != null ? (t[key] - t.season) * 100 : null;
+      const diffHtml = diff == null ? ""
+        : ` <span class="delta ${Math.abs(diff) < 0.05 ? "flat" : diff > 0 ? "up" : "down"}">${diff > 0 ? "+" : ""}${diff.toFixed(1)}</span>`;
+      // PK sample shows kills / times shorthanded, the rest successes / attempts
+      const n = key === "pkPct" ? `${t[b] - t[a]}/${t[b]}` : `${t[a]}/${t[b]}`;
+      return `<tr>
+      <td><span class="rank-pill ${rankClass(rank, total)}">${rank}</span></td>
+      <td><strong>${t.teamAbbrev}</strong></td>
+      <td class="num">${barHtml(t[key], mn, mx)}</td>
+      <td class="num muted">${n}</td>
+      <td class="num muted">${fmtPct(t.season)}${diffHtml}</td>
+    </tr>`;
+    }).join("");
+  }
+
+  function renderAll() {
+    document.querySelectorAll("#window-seg button").forEach(b => b.classList.toggle("on", +b.dataset.n === windowN));
+    const short = windowN ? rawTeams.filter(t => (t.games || []).length < windowN).length : 0;
+    document.getElementById("window-note").textContent = short
+      ? `${short} tímov odohralo menej ako ${windowN} zápasov — počítajú sa všetky ich zápasy.`
+      : "";
+    document.querySelectorAll(".season-col").forEach(th => th.textContent = windowN ? "Sezóna (Δ)" : "Sezóna");
+    renderMainTable();
+    STAT_DEFS.forEach(renderSubTable);
+  }
+
+  STAT_DEFS.forEach(({ id }) => {
+    document.getElementById(id)?.addEventListener("change", renderMainTable);
+  });
+  document.querySelectorAll("#window-seg button").forEach(b => b.addEventListener("click", () => {
+    windowN = +b.dataset.n;
+    try { localStorage.setItem("findexWindow", windowN); } catch (e) {}
+    renderAll();
+  }));
+
+  fetch("/api/data")
+          .then(r => r.json())
+          .then(data => {
+            rawTeams = data.teams || [];
+            const updated = data.updated
+                    ? new Date(data.updated).toLocaleString("sk-SK")
+                    : "neznáme";
+            const season = data.season ? `Sezóna ${String(data.season).slice(0, 4)}/${String(data.season).slice(6, 8)} · ` : "";
+            document.getElementById("updated").textContent = `${season}Aktualizované: ${updated}`;
+            renderAll();
+          })
+          .catch(err => {
+            document.getElementById("updated").textContent = "Chyba pri načítaní dát";
+            console.error(err);
+          });
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+0 */2 * * * cd /app && /usr/local/bin/python fetcher.py >> /app/data/cron.log 2>&1

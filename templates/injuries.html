@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F-Index — Zranení hráči</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f7f6f2;
+      --surface:   #ffffff;
+      --border:    rgba(0,0,0,0.09);
+      --text:      #1a1917;
+      --muted:     #6b6a67;
+      --faint:     #b0afa9;
+      --primary:   #01696f;
+      --primary-bg:#e6f2f2;
+      --row-hover: #f0f7f7;
+      --radius:    6px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    .head-left { display: flex; align-items: center; gap: 20px; }
+    nav { display: flex; gap: 14px; font-size: 13px; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a.active { color: var(--primary); font-weight: 600; }
+    #updated { font-size: 12px; color: var(--muted); }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    .intro {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: var(--muted);
+      display: grid;
+      gap: 6px;
+    }
+    .intro strong { color: var(--text); }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      background: #f2f1ee;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th.num { text-align: right; }
+    thead th.sortable { cursor: pointer; user-select: none; }
+    thead th.sortable:hover { color: var(--text); }
+    thead th.sorted { color: var(--primary); }
+    td { padding: 7px 12px; white-space: nowrap; }
+    td.num { text-align: right; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .na { color: var(--faint); font-style: italic; }
+
+    tr.team { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 120ms; }
+    tr.team:hover { background: var(--row-hover); }
+    tr.team.open { background: var(--primary-bg); }
+    .caret { display: inline-block; width: 12px; color: var(--muted); transition: transform 120ms; }
+    tr.team.open .caret { transform: rotate(90deg); }
+
+    tr.detail > td { padding: 0 12px 14px 36px; background: #fbfbf9; border-bottom: 1px solid var(--border); }
+    .players { margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    .players thead th { background: transparent; }
+    .players tbody tr { border-bottom: 1px solid var(--border); }
+    .players tbody tr:last-child { border-bottom: none; }
+    .players td.note { white-space: normal; color: var(--muted); font-size: 12px; min-width: 220px; }
+    .players tfoot td { font-weight: 700; border-top: 1px solid var(--border); }
+    .empty { padding: 10px 0; color: var(--muted); font-style: italic; }
+
+    .bar-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+    .bar { height: 6px; border-radius: 3px; background: #c0392b; opacity: 0.7; }
+
+    .status {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 99px;
+      letter-spacing: 0.03em;
+    }
+    .status.LTIR, .status.SOIR { background: #f8d7da; color: #721c24; }
+    .status.IR   { background: #fde2c8; color: #8a4500; }
+    .status.OUT  { background: #fff3cd; color: #856404; }
+    .status.DTD  { background: #e6f2f2; color: var(--primary); }
+
+    @media (max-width: 600px) {
+      header { padding: 12px 16px; }
+      .full-name { display: none; }
+      tr.detail > td { padding-left: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="head-left">
+    <h1>F-Index</h1>
+    <nav>
+      <a href="/">F-Index</a>
+      <a href="/standings">Tabuľka bez remíz</a>
+      <a href="/injuries" class="active">Zranení</a>
+      <a href="/goalies">Brankári</a>
+    </nav>
+  </div>
+  <span id="updated">Načítavam...</span>
+</header>
+
+<main>
+
+  <div class="intro">
+    <p><strong>Koľko platov sedí na tribúne.</strong> Pre každý tím súčet cap hitov všetkých zranených hráčov a jeho podiel na platovom strope ligy. Klikni na tím pre zoznam hráčov.</p>
+    <p>Zranenia: ESPN (IR, mimo hry, day-to-day) + CapWages (IR / LTIR). Cap hit: CapWages, aktuálna sezóna, po odpočítaní platu, ktorý drží iný klub. „Dlhodobo“ = IR, LTIR a SOIR.</p>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+      <tr>
+        <th>#</th>
+        <th>Tím</th>
+        <th class="num sortable" data-sort="count">Zranení</th>
+        <th class="num sortable" data-sort="injuredCap" title="Súčet cap hitov všetkých zranených hráčov tímu">Cap hit zranených</th>
+        <th class="num sortable" data-sort="longCap" title="Len hráči na IR / LTIR / SOIR">z toho dlhodobo</th>
+        <th class="num sortable" data-sort="pctCap" title="Cap hit zranených ÷ platový strop ligy">% stropu</th>
+        <th class="num sortable" data-sort="capSpace" title="Voľné miesto pod stropom podľa CapWages">Cap space</th>
+      </tr>
+      </thead>
+      <tbody id="teams-tbody"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+  const LONG_TERM = new Set(["IR", "LTIR", "SOIR"]);
+  let teams = [];
+  let sortKey = "injuredCap";
+  const open = new Set(new URLSearchParams(location.search).getAll("team").map(t => t.toUpperCase()));
+
+  function money(v) {
+    if (v == null) return '<span class="na">?</span>';
+    return (v / 1e6).toLocaleString("sk-SK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " M $";
+  }
+
+  function pct(v) {
+    return v == null ? '<span class="na">—</span>' : (v * 100).toFixed(1) + " %";
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  // one badge per player: CapWages' cap status where it is more specific (LTIR/SOIR), else ESPN's
+  function statusCode(p) {
+    if (p.capStatus === "LTIR" || p.capStatus === "SOIR") return p.capStatus;
+    return { "Injured Reserve": "IR", "Long-Term IR": "LTIR", "Season-Opening IR": "SOIR",
+             "Out": "OUT", "Day-To-Day": "DTD" }[p.status] || "OUT";
+  }
+
+  const STATUS_LABEL = { LTIR: "LTIR", SOIR: "SOIR", IR: "IR", OUT: "Mimo", DTD: "Day-to-day" };
+
+  function fmtDate(d) {
+    if (!d) return '<span class="na">—</span>';
+    const [y, m, day] = d.split("-");
+    return `${+day}. ${+m}.`;
+  }
+
+  function prepare(data) {
+    return (data.teams || []).map(t => {
+      t.players.forEach(p => p.code = statusCode(p));
+      const long = t.players.filter(p => LONG_TERM.has(p.code));
+      return {
+        ...t,
+        count: t.players.length,
+        longCap: long.reduce((a, p) => a + (p.capHit || 0), 0),
+        pctCap: t.upperLimit ? t.injuredCap / t.upperLimit : null,
+      };
+    });
+  }
+
+  function playersHtml(t) {
+    if (!t.players.length) return '<p class="empty">Žiadni zranení hráči.</p>';
+    const rows = t.players.map(p => `<tr title="${esc(p.comment)}">
+      <td><strong>${esc(p.name)}</strong></td>
+      <td class="muted">${esc(p.pos)}</td>
+      <td><span class="status ${p.code}">${STATUS_LABEL[p.code]}</span></td>
+      <td>${esc(p.injury) || '<span class="na">—</span>'}</td>
+      <td class="num">${fmtDate(p.since)}</td>
+      <td class="num">${fmtDate(p.returnDate)}</td>
+      <td class="num"><strong>${money(p.capHit)}</strong></td>
+      <td class="num muted">${p.capHit != null && t.upperLimit ? pct(p.capHit / t.upperLimit) : ""}</td>
+      <td class="note">${esc(p.comment)}</td>
+    </tr>`).join("");
+    return `<div class="table-wrap players"><table>
+      <thead><tr><th>Hráč</th><th>Poz.</th><th>Status</th><th>Zranenie</th>
+        <th class="num">Od</th><th class="num" title="Odhadovaný návrat podľa ESPN">Návrat</th>
+        <th class="num">Cap hit</th><th class="num">% stropu</th><th>Poznámka</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="6">Spolu (${t.players.length})</td>
+        <td class="num">${money(t.injuredCap)}</td><td class="num">${pct(t.pctCap)}</td><td></td></tr></tfoot>
+    </table></div>`;
+  }
+
+  function render() {
+    const sorted = [...teams].sort((a, b) => (b[sortKey] ?? -Infinity) - (a[sortKey] ?? -Infinity));
+    const maxCap = Math.max(1, ...teams.map(t => t.injuredCap));
+    document.querySelectorAll("th.sortable").forEach(th => th.classList.toggle("sorted", th.dataset.sort === sortKey));
+
+    document.getElementById("teams-tbody").innerHTML = sorted.map((t, i) => {
+      const isOpen = open.has(t.teamAbbrev);
+      const w = (t.injuredCap / maxCap * 80).toFixed(0);
+      return `<tr class="team${isOpen ? " open" : ""}" data-team="${t.teamAbbrev}">
+        <td class="muted">${i + 1}</td>
+        <td><span class="caret">▸</span> <strong>${t.teamAbbrev}</strong> <span class="muted full-name">${esc(t.teamFullName)}</span></td>
+        <td class="num">${t.count}</td>
+        <td class="num"><div class="bar-cell"><div class="bar" style="width:${w}px"></div><strong>${money(t.injuredCap)}</strong></div></td>
+        <td class="num">${money(t.longCap)}</td>
+        <td class="num">${pct(t.pctCap)}</td>
+        <td class="num muted">${money(t.capSpace)}</td>
+      </tr>${isOpen ? `<tr class="detail"><td colspan="7">${playersHtml(t)}</td></tr>` : ""}`;
+    }).join("");
+  }
+
+  document.getElementById("teams-tbody").addEventListener("click", e => {
+    const row = e.target.closest("tr.team");
+    if (!row) return;
+    const abbrev = row.dataset.team;
+    open.has(abbrev) ? open.delete(abbrev) : open.add(abbrev);
+    render();
+  });
+
+  document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+    sortKey = th.dataset.sort;
+    render();
+  }));
+
+  fetch("/api/injuries")
+          .then(r => r.json())
+          .then(data => {
+            if (data.error) throw new Error(data.error);
+            teams = prepare(data);
+            const updated = data.updated ? new Date(data.updated).toLocaleString("sk-SK") : "neznáme";
+            document.getElementById("updated").textContent = `Aktualizované: ${updated}`;
+            render();
+          })
+          .catch(err => {
+            document.getElementById("updated").textContent = "Chyba pri načítaní dát";
+            console.error(err);
+          });
+</script>
+</body>
+</html>

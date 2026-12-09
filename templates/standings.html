@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F-Index — Tabuľka bez remíz</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f7f6f2;
+      --surface:   #ffffff;
+      --border:    rgba(0,0,0,0.09);
+      --text:      #1a1917;
+      --muted:     #6b6a67;
+      --faint:     #b0afa9;
+      --primary:   #01696f;
+      --primary-bg:#e6f2f2;
+      --row-hover: #f0f7f7;
+      --up:        #155724;
+      --down:      #a1262f;
+      --radius:    6px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    .head-left { display: flex; align-items: center; gap: 20px; }
+    nav { display: flex; gap: 14px; font-size: 13px; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a.active { color: var(--primary); font-weight: 600; }
+    #updated { font-size: 12px; color: var(--muted); }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    .controls-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 32px;
+      align-items: center;
+    }
+    .controls-card p { color: var(--muted); font-size: 13px; flex-basis: 100%; }
+    .control { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .control label { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; }
+    select {
+      font: inherit;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .seg button {
+      font: inherit;
+      font-size: 13px;
+      padding: 4px 12px;
+      border: 0;
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .seg button + button { border-left: 1px solid var(--border); }
+    .seg button.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      margin-top: 28px;
+    }
+    .section-title:first-child { margin-top: 0; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      background: #f2f1ee;
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th.num { text-align: right; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 120ms; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--row-hover); }
+    td { padding: 7px 12px; white-space: nowrap; }
+    td.num { text-align: right; }
+    td.pts { font-weight: 700; }
+    td.muted, .muted { color: var(--muted); font-size: 12px; }
+
+    .team { display: flex; align-items: center; gap: 8px; }
+    .team img { width: 22px; height: 22px; }
+
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .rank-top    { background: #d4edda; color: #155724; }
+    .rank-mid    { background: #fff3cd; color: #856404; }
+    .rank-bottom { background: #f8d7da; color: #721c24; }
+
+    .delta { font-size: 12px; font-weight: 600; }
+    .delta.up { color: var(--up); }
+    .delta.down { color: var(--down); }
+    .delta.same { color: var(--faint); }
+
+    #status { padding: 16px; color: var(--muted); font-style: italic; }
+
+    @media (max-width: 600px) {
+      header { padding: 12px 16px; flex-wrap: wrap; }
+      .controls-card { padding: 12px 16px; }
+      .full-name { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="head-left">
+    <h1>F-Index</h1>
+    <nav>
+      <a href="/">F-Index</a>
+      <a href="/standings" class="active">Tabuľka bez remíz</a>
+      <a href="/injuries">Zranení</a>
+      <a href="/goalies">Brankári</a>
+    </nav>
+  </div>
+  <span id="updated">Načítavam...</span>
+</header>
+
+<main>
+
+  <div class="controls-card">
+    <div class="control">
+      <label for="season">Sezóna</label>
+      <select id="season"></select>
+    </div>
+    <div class="control">
+      <label>Zobrazenie</label>
+      <div class="seg" id="view">
+        <button data-view="league" class="active">Liga</button>
+        <button data-view="conference">Konferencie</button>
+        <button data-view="division">Divízie</button>
+      </div>
+    </div>
+    <p>Výhra v riadnom hracom čase = 2 body, prehra = 0 bodov — ako v NHL. Rozdiel: ak je po 60 minútach remíza, oba tímy dostanú 1 bod a víťaz predĺženia či nájazdov nezíska nič navyše.
+      Stĺpec <strong>Δ</strong> ukazuje posun oproti skutočnému NHL poradiu.</p>
+  </div>
+
+  <div id="tables"><p id="status">Načítavam...</p></div>
+
+</main>
+
+<script>
+  let teams = [];
+  let view = "league";
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  function fmtSeason(id) {
+    const s = String(id);
+    return `${s.slice(0, 4)}/${s.slice(6, 8)}`;
+  }
+
+  function rankClass(rank, total) {
+    const pct = rank / total;
+    if (pct <= 0.25) return "rank-top";
+    if (pct <= 0.75) return "rank-mid";
+    return "rank-bottom";
+  }
+
+  // tiebreakers: points, regulation wins, goal differential, goals for
+  const byNew = (a, b) =>
+    b.pts - a.pts || b.w - a.w || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf;
+
+  function renderTable(title, group) {
+    const nhlOrder = [...group].sort((a, b) => a.nhlRank - b.nhlRank);
+    const nhlPos = new Map(nhlOrder.map((t, i) => [t.teamAbbrev, i + 1]));
+    const sorted = [...group].sort(byNew);
+    const total = sorted.length;
+
+    const rows = sorted.map((t, i) => {
+      const rank = i + 1;
+      const delta = nhlPos.get(t.teamAbbrev) - rank;
+      const deltaHtml = delta > 0 ? `<span class="delta up">▲${delta}</span>`
+                      : delta < 0 ? `<span class="delta down">▼${-delta}</span>`
+                      : `<span class="delta same">–</span>`;
+      const diff = t.gf - t.ga;
+      return `<tr>
+        <td><span class="rank-pill ${rankClass(rank, total)}">${rank}</span></td>
+        <td>${deltaHtml}</td>
+        <td><div class="team">${t.logo ? `<img src="${esc(t.logo)}" alt="">` : ""}<strong>${esc(t.teamAbbrev)}</strong> <span class="muted full-name">${esc(t.teamFullName)}</span></div></td>
+        <td class="num">${t.gp}</td>
+        <td class="num">${t.w}</td>
+        <td class="num">${t.d}</td>
+        <td class="num">${t.l}</td>
+        <td class="num">${t.gf}:${t.ga}</td>
+        <td class="num">${diff > 0 ? "+" : ""}${diff}</td>
+        <td class="num pts">${t.pts}</td>
+        <td class="num muted">${t.nhlPts}</td>
+      </tr>`;
+    }).join("");
+
+    return `${title ? `<h2 class="section-title">${esc(title)}</h2>` : ""}
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>#</th><th title="Posun oproti NHL poradiu">Δ</th><th>Tím</th>
+          <th class="num" title="Odohrané zápasy">Z</th>
+          <th class="num" title="Výhry v riadnom čase">V</th>
+          <th class="num" title="Remízy po 60 minútach">R</th>
+          <th class="num" title="Prehry v riadnom čase">P</th>
+          <th class="num">Skóre</th>
+          <th class="num">+/-</th>
+          <th class="num">Body</th>
+          <th class="num" title="Skutočné NHL body">NHL body</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+  }
+
+  function render() {
+    const el = document.getElementById("tables");
+    if (!teams.length) {
+      el.innerHTML = `<p id="status">Pre túto sezónu nie sú dostupné žiadne dáta.</p>`;
+      return;
+    }
+    if (view === "league") {
+      el.innerHTML = renderTable(null, teams);
+      return;
+    }
+    const groups = {};
+    teams.forEach(t => (groups[t[view]] ??= []).push(t));
+    el.innerHTML = Object.keys(groups).sort()
+      .map(name => renderTable(view === "conference" ? `${name} Conference` : `${name} Division`, groups[name]))
+      .join("");
+  }
+
+  async function loadSeason(season) {
+    const r = await fetch(`/api/standings?season=${season}`);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || r.statusText);
+    return data;
+  }
+
+  function show(data) {
+    teams = data.teams;
+    document.getElementById("season").value = data.season;
+    document.getElementById("updated").textContent =
+      `Stav k: ${new Date(data.date).toLocaleDateString("sk-SK")}`;
+    render();
+  }
+
+  function showError(err) {
+    document.getElementById("updated").textContent = "Chyba pri načítaní dát";
+    document.getElementById("tables").innerHTML = `<p id="status">${esc(err.message)}</p>`;
+    console.error(err);
+  }
+
+  document.getElementById("view").addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    view = btn.dataset.view;
+    document.querySelectorAll("#view button").forEach(b => b.classList.toggle("active", b === btn));
+    render();
+  });
+
+  document.getElementById("season").addEventListener("change", e => {
+    document.getElementById("updated").textContent = "Načítavam...";
+    loadSeason(e.target.value).then(show).catch(showError);
+  });
+
+  (async () => {
+    try {
+      const r = await fetch("/api/seasons");
+      const { seasons, error } = await r.json();
+      if (!r.ok) throw new Error(error || r.statusText);
+      document.getElementById("season").innerHTML =
+        seasons.map(s => `<option value="${s}">${fmtSeason(s)}</option>`).join("");
+
+      // before opening night the newest season has no games — fall back to the previous one
+      let data = await loadSeason(seasons[0]);
+      if (seasons.length > 1 && !data.teams.some(t => t.gp > 0)) data = await loadSeason(seasons[1]);
+      show(data);
+    } catch (err) {
+      showError(err);
+    }
+  })();
+</script>
+</body>
+</html>
