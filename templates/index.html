@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>F-Index — NHL Team Rankings</title>
+  <title>F-Index — rebríček tímov NHL</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -88,14 +88,15 @@
       cursor: pointer;
       flex-shrink: 0;
     }
-    .badge {
-      font-size: 10px;
-      font-weight: 600;
-      padding: 1px 5px;
-      border-radius: 99px;
-      letter-spacing: 0.03em;
+    .intro-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      font-size: 14px;
     }
-    .badge.all { background: var(--primary-bg); color: var(--primary); }
 
     .legend {
       background: var(--surface);
@@ -263,7 +264,7 @@
     <h1>F-Index</h1>
     <nav>
       <a href="/" class="active">F-Index</a>
-      <a href="/standings">Tabuľka bez remíz</a>
+      <a href="/standings">Tabuľka bez predĺžení</a>
       <a href="/injuries">Zranení</a>
       <a href="/goalies">Brankári</a>
     </nav>
@@ -273,24 +274,31 @@
 
 <main>
 
+  <div class="intro-card">
+    <p><strong>Čo je F-Index?</strong> Rebríček tímov NHL podľa štyroch vecí, ktoré rozhodujú tesné zápasy:
+      <strong>presilovky</strong>, <strong>oslabenia</strong>, <strong>obraty</strong> a <strong>brankári</strong>.
+      V každej z nich zoradíme všetky tímy od najlepšieho (1.) po najhoršieho. F-Index skóre je priemer týchto poradí:
+      <strong>čím nižšie, tým lepšie</strong>. Tím s najnižším skóre je na 1. mieste.</p>
+  </div>
+
   <div class="controls-card">
-    <h2>Komponenty F-Indexu</h2>
+    <h2>Čo sa započíta do F-Indexu</h2>
     <div class="checkbox-grid">
       <label class="stat-toggle" title="Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.">
         <input type="checkbox" id="chk_ppPct" checked>
-        <span>PP%</span><span class="badge all">All-sit</span>
+        <span>Presilovky</span>
       </label>
       <label class="stat-toggle" title="Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.">
         <input type="checkbox" id="chk_pkPct" checked>
-        <span>PK%</span><span class="badge all">All-sit</span>
+        <span>Oslabenia</span>
       </label>
       <label class="stat-toggle" title="Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.">
         <input type="checkbox" id="chk_trailWinPct" checked>
-        <span>Výhra po zaostávaní</span><span class="badge all">All-sit</span>
+        <span>Obraty</span>
       </label>
       <label class="stat-toggle" title="Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.">
         <input type="checkbox" id="chk_svPct" checked>
-        <span>SV%</span><span class="badge all">All-sit</span>
+        <span>Brankári</span>
       </label>
     </div>
     <div class="window-row">
@@ -314,14 +322,14 @@
       <thead>
       <tr>
         <th>#</th>
-        <th class="num" id="delta-head">Δ</th>
+        <th class="num" id="delta-head">Posun</th>
         <th>Tím</th>
-        <th title="Výsledky v zápasoch zvoleného obdobia (max. 10 posledných): zelená = výhra, žltá = prehra po predĺžení/nájazdoch, červená = prehra">Forma</th>
-        <th class="num" title="Priemer poradí v zaškrtnutých štatistikách">F-Index skóre</th>
-        <th class="num" title="Poradie v PP% — Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.">PP%</th>
-        <th class="num" title="Poradie v PK% — Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.">PK%</th>
-        <th class="num" title="Poradie vo výhrach po zaostávaní — Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.">Trail W%</th>
-        <th class="num" title="Poradie v SV% — Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.">SV%</th>
+        <th title="Výsledky v zápasoch zvoleného obdobia (max. 10 posledných): zelená = výhra, žltá = prehra po predĺžení alebo nájazdoch, červená = prehra v riadnom čase">Forma</th>
+        <th class="num" title="Priemer poradí v zaškrtnutých štatistikách. Čím nižšie, tým lepšie.">F-Index skóre</th>
+        <th class="num" title="Poradie v presilovkách — Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.">Presilovky</th>
+        <th class="num" title="Poradie v oslabeniach — Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.">Oslabenia</th>
+        <th class="num" title="Poradie v obratoch — Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.">Obraty</th>
+        <th class="num" title="Poradie brankárov — Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.">Brankári</th>
         <th class="num" title="Poradie vo F-Indexe (zvolené obdobie) po každom z posledných 10 zápasov — hore = 1. miesto">Vývoj</th>
       </tr>
       </thead>
@@ -330,39 +338,41 @@
   </div>
 
   <dl class="legend">
-    <p>Čísla v stĺpcoch sú poradie tímu v danej štatistike (1. = najlepší v lige). F-Index skóre je priemer poradí zaškrtnutých štatistík — čím nižšie, tým lepšie. Pri voľbe „Posledných N“ sa všetko počíta len z posledných N zápasov každého tímu.</p>
-    <p>Δ pri celej sezóne = posun v poradí za posledných 5 zápasov. Δ pri posledných N zápasoch = o koľko miest je tím teraz lepší (▲) alebo horší (▼) než za celú sezónu. Vývoj = poradie po každom z posledných 10 zápasov.</p>
-    <dt>PP% <span class="muted">Power play</span></dt>
+    <p>Čísla v stĺpcoch Presilovky, Oslabenia, Obraty a Brankári sú poradie tímu v lige (1. = najlepší). F-Index skóre je priemer poradí v zaškrtnutých stĺpcoch — čím nižšie, tým lepšie. Pri voľbe „Posledných N“ sa všetko počíta len z posledných N zápasov každého tímu.</p>
+    <p><strong>Posun</strong> pri celej sezóne = o koľko miest sa tím posunul za posledných 5 zápasov. Pri posledných N zápasoch = o koľko miest je tím teraz lepší (▲) alebo horší (▼) než za celú sezónu.
+      <strong>Forma</strong> = výsledky posledných zápasov (zelená výhra, žltá prehra po predĺžení alebo nájazdoch, červená prehra v riadnom čase).
+      <strong>Vývoj</strong> = poradie vo F-Indexe po každom z posledných 10 zápasov.</p>
+    <dt>Presilovky <span class="muted">PP%</span></dt>
     <dd>Percento presiloviek, v ktorých tím strelil gól. Napr. 25 % = gól v každej štvrtej presilovke.</dd>
-    <dt>PK% <span class="muted">Penalty kill</span></dt>
+    <dt>Oslabenia <span class="muted">PK%</span></dt>
     <dd>Percento oslabení, ktoré tím ubránil bez inkasovaného gólu. Napr. 80 % = inkasuje v jednom z piatich oslabení.</dd>
-    <dt>Trail W% <span class="muted">Výhra po zaostávaní</span></dt>
+    <dt>Obraty <span class="muted">výhry po prehrávaní</span></dt>
     <dd>Percento výhier v zápasoch, v ktorých tím prehrával po 1. alebo po 2. tretine (vrátane výhier v predĺžení a nájazdoch). Tím, ktorý v sezóne ešte neprehrával po tretine, nemá hodnotu a zaradí sa na koniec.</dd>
-    <dt>SV% <span class="muted">Save %</span></dt>
+    <dt>Brankári <span class="muted">SV%, úspešnosť zákrokov</span></dt>
     <dd>Percento striel na bránu, ktoré chytili brankári tímu (zákroky ÷ strely na bránu), za všetkých brankárov tímu spolu.</dd>
   </dl>
 
-  <h2 class="section-title">Power Play %</h2>
+  <h2 class="section-title">Presilovky — koľko presiloviek tím premení na gól</h2>
   <div class="table-wrap">
-    <table><thead><tr><th>#</th><th>Tím</th><th class="num">PP%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Úspešnosť</th><th class="num" title="Góly / presilovky">Vzorka</th><th class="num season-col">Celá sezóna</th></tr></thead>
       <tbody id="pp-tbody"></tbody></table>
   </div>
 
-  <h2 class="section-title">Penalty Kill %</h2>
+  <h2 class="section-title">Oslabenia — koľko oslabení tím ubráni bez gólu</h2>
   <div class="table-wrap">
-    <table><thead><tr><th>#</th><th>Tím</th><th class="num">PK%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Úspešnosť</th><th class="num" title="Ubránené / všetky oslabenia">Vzorka</th><th class="num season-col">Celá sezóna</th></tr></thead>
       <tbody id="pk-tbody"></tbody></table>
   </div>
 
-  <h2 class="section-title">Výhra po zaostávaní</h2>
+  <h2 class="section-title">Obraty — ako často tím vyhrá, keď po tretine prehráva</h2>
   <div class="table-wrap">
-    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Trail W%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Úspešnosť</th><th class="num" title="Výhry / zápasy, v ktorých tím prehrával po 1. alebo 2. tretine">Vzorka</th><th class="num season-col">Celá sezóna</th></tr></thead>
       <tbody id="trail-tbody"></tbody></table>
   </div>
 
-  <h2 class="section-title">Save % (brankári)</h2>
+  <h2 class="section-title">Brankári — koľko striel na bránu chytia</h2>
   <div class="table-wrap">
-    <table><thead><tr><th>#</th><th>Tím</th><th class="num">SV%</th><th class="num">Vzorka</th><th class="num season-col">Sezóna</th></tr></thead>
+    <table><thead><tr><th>#</th><th>Tím</th><th class="num">Úspešnosť</th><th class="num" title="Zákroky / strely na bránu">Vzorka</th><th class="num season-col">Celá sezóna</th></tr></thead>
       <tbody id="sv-tbody"></tbody></table>
   </div>
 
@@ -370,10 +380,10 @@
 
 <script>
   const STAT_DEFS = [
-    { id: "chk_ppPct",       key: "ppPct",       label: "PP%",      tbody: "pp-tbody",    sample: ["ppG", "ppO"] },
-    { id: "chk_pkPct",       key: "pkPct",       label: "PK%",      tbody: "pk-tbody",    sample: ["pkGA", "pkTS"] },
-    { id: "chk_trailWinPct", key: "trailWinPct", label: "Trail W%", tbody: "trail-tbody", sample: ["trW", "trN"] },
-    { id: "chk_svPct",       key: "svPct",       label: "SV%",      tbody: "sv-tbody",    sample: ["sv", "sa"] },
+    { id: "chk_ppPct",       key: "ppPct",       label: "Presilovky", tbody: "pp-tbody",    sample: ["ppG", "ppO"] },
+    { id: "chk_pkPct",       key: "pkPct",       label: "Oslabenia",  tbody: "pk-tbody",    sample: ["pkGA", "pkTS"] },
+    { id: "chk_trailWinPct", key: "trailWinPct", label: "Obraty",     tbody: "trail-tbody", sample: ["trW", "trN"] },
+    { id: "chk_svPct",       key: "svPct",       label: "Brankári",   tbody: "sv-tbody",    sample: ["sv", "sa"] },
   ];
   const SPARK_POINTS = 10;
   const SEASON_DELTA_GAMES = 5;
@@ -464,7 +474,7 @@
 
   function formHtml(games) {
     return `<span class="form">${games.slice(-10).map(g =>
-      `<i class="${g.res}" title="${g.date} ${g.home ? "vs" : "@"} ${g.opp} ${g.gf}:${g.ga}${g.res === "OTL" ? " (pp/sn)" : ""}"></i>`
+      `<i class="${g.res}" title="${g.date} ${g.home ? "doma vs" : "vonku @"} ${g.opp} ${g.gf}:${g.ga}${g.res === "OTL" ? " (po predĺžení/nájazdoch)" : ""}"></i>`
     ).join("")}</span>`;
   }
 
@@ -504,7 +514,7 @@
     // Δ: last-N window vs whole season, or season-to-date vs SEASON_DELTA_GAMES games ago
     const baseline = rankMapOf(computeFIndex(0, windowN ? 0 : SEASON_DELTA_GAMES));
     const deltaTitle = windowN ? "Poradie za sezónu mínus poradie za zvolené obdobie" : `Posun v poradí za posledných ${SEASON_DELTA_GAMES} zápasov`;
-    document.getElementById("delta-head").textContent = windowN ? "Δ vs sezóna" : `Δ ${SEASON_DELTA_GAMES} z.`;
+    document.getElementById("delta-head").textContent = windowN ? "Posun oproti sezóne" : `Posun za ${SEASON_DELTA_GAMES} z.`;
     document.getElementById("main-title").textContent = `F-Index — ${windowN ? `Posledných ${windowN} zápasov` : "Celkové poradie"}`;
 
     // sparkline: the same window recomputed as of each of the last SPARK_POINTS games
@@ -571,7 +581,7 @@
     document.getElementById("window-note").textContent = short
       ? `${short} tímov odohralo menej ako ${windowN} zápasov — počítajú sa všetky ich zápasy.`
       : "";
-    document.querySelectorAll(".season-col").forEach(th => th.textContent = windowN ? "Sezóna (Δ)" : "Sezóna");
+    document.querySelectorAll(".season-col").forEach(th => th.textContent = windowN ? "Celá sezóna (rozdiel)" : "Celá sezóna");
     renderMainTable();
     STAT_DEFS.forEach(renderSubTable);
   }

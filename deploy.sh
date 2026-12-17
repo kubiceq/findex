@@ -1,44 +1,29 @@
 #!/bin/bash
+# Inštalácia alebo aktualizácia findexu na serveri (Linux).
+#   curl -fsSL https://raw.githubusercontent.com/kubiceq/findex/main/deploy.sh | bash
+# Vytvorí priečinok ~/findex, stiahne docker-compose.yml a spustí findex + Watchtower.
 set -e
 
-echo "================================================"
-echo "  F-Index Deploy Script"
-echo "================================================"
+DIR="${FINDEX_DIR:-$HOME/findex}"
+RAW="https://raw.githubusercontent.com/kubiceq/findex/main"
 
-# 1. Check Docker is installed
 if ! command -v docker &> /dev/null; then
-    echo "[1/5] Docker not found. Installing..."
+    echo "Docker nie je nainštalovaný, inštalujem..."
     curl -fsSL https://get.docker.com | sh
-    sudo usermod -aG docker $USER
-    echo "      Docker installed. You may need to log out and back in."
-else
-    echo "[1/5] Docker already installed: $(docker --version)"
+    sudo usermod -aG docker "$USER"
+    echo "Docker nainštalovaný. Odhlás sa, prihlás sa znova a spusti skript ešte raz."
+    exit 0
 fi
 
-# 2. Check Docker Compose is available
-if ! docker compose version &> /dev/null; then
-    echo "[2/5] Docker Compose plugin not found. Installing..."
-    sudo apt-get update && sudo apt-get install -y docker-compose-plugin
-else
-    echo "[2/5] Docker Compose available: $(docker compose version)"
-fi
+mkdir -p "$DIR/data"
+cd "$DIR"
+curl -fsSL "$RAW/docker-compose.yml" -o docker-compose.yml
 
-# 3. Create data folder if missing
-echo "[3/5] Ensuring data/ folder exists..."
-mkdir -p data
-
-# 4. Stop any existing container
-echo "[4/5] Stopping any existing F-Index container..."
-docker compose down --remove-orphans 2>/dev/null || true
-
-# 5. Build and start
-echo "[5/5] Building and starting F-Index..."
-docker compose up -d --build
+docker compose pull
+docker compose up -d --remove-orphans
 
 echo ""
-echo "================================================"
-echo "  Done!"
-echo "  Your site is live at: http://$(hostname -I | awk '{print $1}')"
-echo "  Logs: docker compose logs -f"
-echo "  Stop: docker compose down"
-echo "================================================"
+echo "Hotovo. Findex beží na http://$(hostname -I | awk '{print $1}'):8146"
+echo "Priečinok: $DIR"
+echo "Logy:      cd $DIR && docker compose logs -f findex"
+echo "Zastaviť:  cd $DIR && docker compose down"

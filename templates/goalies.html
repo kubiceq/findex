@@ -206,7 +206,7 @@
     <h1>F-Index</h1>
     <nav>
       <a href="/">F-Index</a>
-      <a href="/standings">Tabuľka bez remíz</a>
+      <a href="/standings">Tabuľka bez predĺžení</a>
       <a href="/injuries">Zranení</a>
       <a href="/goalies" class="active">Brankári</a>
     </nav>
@@ -223,8 +223,8 @@
     </div>
     <div class="teams" id="teams"></div>
     <p>Všetci brankári, ktorí za tím nastúpili v základnej časti. <strong>Z</strong> zápasy, <strong>ZS</strong> zápasy od začiatku,
-      <strong>V / P / PP</strong> výhry / prehry / prehry po predĺžení alebo nájazdoch, <strong>SV%</strong> úspešnosť zákrokov,
-      <strong>GAA</strong> inkasované góly na 60 minút, <strong>ČH</strong> čas na ľade (hodiny:minúty). Posledné štarty počítajú len zápasy za tento tím.</p>
+      <strong>V / P / PPN</strong> výhry / prehry / prehry po predĺžení alebo nájazdoch, <strong>Úsp.</strong> úspešnosť zákrokov,
+      <strong>G/60</strong> inkasované góly na 60 minút, <strong>ČH</strong> čas na ľade (hodiny:minúty). Posledné štarty počítajú len zápasy za tento tím.</p>
   </div>
 
   <div id="tables"><p id="status">Vyber tím.</p></div>
@@ -244,7 +244,7 @@
     get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
   };
-  const DECISION = { W: ["W", "V", "výhra"], L: ["L", "P", "prehra v riadnom čase"], O: ["O", "PP", "prehra po predĺžení alebo nájazdoch"] };
+  const DECISION = { W: ["W", "V", "výhra"], L: ["L", "P", "prehra v riadnom čase"], O: ["O", "PPN", "prehra po predĺžení alebo nájazdoch"] };
   const SV_LEGEND = "<br><span style='color:#7fd19b'>zelená</span> ≥ .915 (výborná), <span style='color:#f08a8a'>červená</span> &lt; .895 (slabá); priemer ligy býva okolo .900";
   const COLUMNS = [
     ["Brankár", "", "Meno vedie na profil hráča na nhl.com. Štítok <b>posledný štart</b> = chytal posledný zápas tímu."],
@@ -252,13 +252,13 @@
     ["ZS", "num", "<b>Zápasy od začiatku</b>: koľkokrát išiel do bránky ako prvý."],
     ["V", "num", "<b>Výhry</b>: zápasy, za ktoré dostal rozhodnutie a tím vyhral (aj po predĺžení či nájazdoch)."],
     ["P", "num", "<b>Prehry</b> v riadnom hracom čase (60 minút)."],
-    ["PP", "num", "<b>Prehry po predĺžení</b> alebo nájazdoch."],
-    ["SV%", "num", "<b>Úspešnosť zákrokov</b> = zákroky / strely na bránu." + SV_LEGEND],
-    ["GAA", "num", "<b>Inkasované góly na 60 minút</b> na ľade. Menej je lepšie."],
+    ["PPN", "num", "<b>Prehry po predĺžení</b> alebo nájazdoch."],
+    ["Úsp.", "num", "<b>Úspešnosť zákrokov</b> = zákroky / strely na bránu." + SV_LEGEND],
+    ["G/60", "num", "<b>Inkasované góly na 60 minút</b> na ľade. Menej je lepšie."],
     ["Strely", "num", "<b>Strely na bránu</b>, ktoré čelil."],
     ["Zákroky", "num", "<b>Zákroky</b> = strely, ktoré chytil."],
     ["Góly", "num", "<b>Inkasované góly</b>."],
-    ["Shutouty", "num", "<b>Shutouty</b>: zápasy bez inkasovaného gólu."],
+    ["Čisté kontá", "num", "<b>Čisté kontá</b> (shutouty): zápasy bez inkasovaného gólu."],
     ["ČH", "num", "<b>Čas na ľade</b> spolu, v hodinách:minútach."],
     ["Posl. štart", "num", "Dátum <b>posledného štartu</b> za tento tím."],
   ];
@@ -269,7 +269,7 @@
     return `<span class="dots">${games.slice().reverse().map(g => {
       const [cls, txt, word] = DECISION[g.decision] || ["N", "–", "bez rozhodnutia (striedaný alebo striedal)"];
       const sv = g.sa ? fmtSv((g.sa - g.ga) / g.sa) : "—";
-      const tip = `<b>${fmtDate(g.date)} ${g.home ? "doma vs" : "vonku @"} ${esc(g.opp)}</b><br>${word}<br>${g.sa - g.ga} zákrokov z ${g.sa} striel, ${g.ga} gól(y), SV% ${sv}`;
+      const tip = `<b>${fmtDate(g.date)} ${g.home ? "doma vs" : "vonku @"} ${esc(g.opp)}</b><br>${word}<br>${g.sa - g.ga} zákrokov z ${g.sa} striel, ${g.ga} gól(y), úspešnosť ${sv}`;
       return `<span class="dot ${cls}" data-tip="${esc(tip)}">${txt.slice(0, 1)}</span>`;
     }).join("")}</span>`;
   }
@@ -320,12 +320,12 @@
         </div></td>
         <td class="num">${g.gp}</td><td class="num">${g.gs}</td>
         <td class="num">${g.w}</td><td class="num">${g.l}</td><td class="num">${g.otl}</td>
-        <td class="num ${svClass(g.svPct)}" data-tip="${esc(`<b>SV% ${fmtSv(g.svPct)}</b>: ${g.sa - g.ga} zákrokov z ${g.sa} striel${SV_LEGEND}`)}">${fmtSv(g.svPct)}</td>
+        <td class="num ${svClass(g.svPct)}" data-tip="${esc(`<b>Úspešnosť ${fmtSv(g.svPct)}</b>: ${g.sa - g.ga} zákrokov z ${g.sa} striel${SV_LEGEND}`)}">${fmtSv(g.svPct)}</td>
         <td class="num">${fmtGaa(g.gaa)}</td>
         <td class="num">${g.sa}</td><td class="num">${g.sa - g.ga}</td><td class="num">${g.ga}</td>
         <td class="num">${g.so}</td><td class="num">${fmtToi(g.toi)}</td>
         <td class="num">${fmtDate(g.lastStart)}</td>
-        <td>${g.recent.n ? `<span class="${svClass(g.recent.svPct)}" data-tip="${esc(`<b>SV% za posledných ${g.recent.n} štartov</b>: ${g.recent.sa - g.recent.ga} zákrokov z ${g.recent.sa} striel${SV_LEGEND}`)}">${fmtSv(g.recent.svPct)}</span>${dots(g.recent.games)}` : '<span class="muted">bez štartu</span>'}</td>
+        <td>${g.recent.n ? `<span class="${svClass(g.recent.svPct)}" data-tip="${esc(`<b>Úspešnosť za posledných ${g.recent.n} štartov</b>: ${g.recent.sa - g.recent.ga} zákrokov z ${g.recent.sa} striel${SV_LEGEND}`)}">${fmtSv(g.recent.svPct)}</span>${dots(g.recent.games)}` : '<span class="muted">bez štartu</span>'}</td>
       </tr>`).join("");
 
     document.getElementById("tables").innerHTML = `
@@ -333,7 +333,7 @@
       <div class="table-wrap"><table>
         <thead><tr>
           ${COLUMNS.map(([h, cls, tip]) => `<th class="${cls}" data-tip="${esc(tip)}">${h}</th>`).join("")}
-          <th data-tip="${esc(`<b>Posledných ${data.recentStarts} štartov</b> za tento tím: SV% spolu a výsledky zľava od najstaršieho.<br><span class='dot W'>V</span> výhra · <span class='dot L'>P</span> prehra · <span class='dot O'>P</span> prehra po predĺžení/nájazdoch · <span class='dot N'>–</span> bez rozhodnutia<br>Nad štvorčekom uvidíš detail zápasu.`)}">Posl. ${data.recentStarts} štartov</th>
+          <th data-tip="${esc(`<b>Posledných ${data.recentStarts} štartov</b> za tento tím: úspešnosť spolu a výsledky zľava od najstaršieho.<br><span class='dot W'>V</span> výhra · <span class='dot L'>P</span> prehra · <span class='dot O'>P</span> prehra po predĺžení/nájazdoch · <span class='dot N'>–</span> bez rozhodnutia<br>Nad štvorčekom uvidíš detail zápasu.`)}">Posl. ${data.recentStarts} štartov</th>
         </tr></thead>
         <tbody>${rows}
           <tr class="total"><td>Tím spolu</td><td class="num"></td><td class="num">${tot.gs}</td>

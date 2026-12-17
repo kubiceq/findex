@@ -40,3 +40,7 @@ logs/
 *.mkv
 test-results/
 playwright-report/
+
+# --- findex: stiahnuté dáta patria na server, nie do gitu ---
+data/*
+!data/.gitkeep

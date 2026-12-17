@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>F-Index — Tabuľka bez remíz</title>
+  <title>F-Index — Tabuľka bez predĺžení</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -168,7 +168,7 @@
     <h1>F-Index</h1>
     <nav>
       <a href="/">F-Index</a>
-      <a href="/standings" class="active">Tabuľka bez remíz</a>
+      <a href="/standings" class="active">Tabuľka bez predĺžení</a>
       <a href="/injuries">Zranení</a>
       <a href="/goalies">Brankári</a>
     </nav>
@@ -191,8 +191,9 @@
         <button data-view="division">Divízie</button>
       </div>
     </div>
-    <p>Výhra v riadnom hracom čase = 2 body, prehra = 0 bodov — ako v NHL. Rozdiel: ak je po 60 minútach remíza, oba tímy dostanú 1 bod a víťaz predĺženia či nájazdov nezíska nič navyše.
-      Stĺpec <strong>Δ</strong> ukazuje posun oproti skutočnému NHL poradiu.</p>
+    <p><strong>Ako by vyzerala tabuľka NHL bez predĺžení a nájazdov.</strong> Výhra v riadnom hracom čase = 2 body, prehra = 0 bodov.
+      Ak je po 60 minútach nerozhodne, je to remíza a oba tímy dostanú 1 bod — predĺženie ani nájazdy na bodoch nič nemenia.
+      Stĺpec <strong>Posun</strong> ukazuje, o koľko miest je tím vyššie (▲) alebo nižšie (▼) než v skutočnej tabuľke NHL.</p>
   </div>
 
   <div id="tables"><p id="status">Načítavam...</p></div>
@@ -202,6 +203,7 @@
 <script>
   let teams = [];
   let view = "league";
+  const CONFERENCES = { Eastern: "Východná konferencia", Western: "Západná konferencia" };
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -252,15 +254,15 @@
     return `${title ? `<h2 class="section-title">${esc(title)}</h2>` : ""}
       <div class="table-wrap"><table>
         <thead><tr>
-          <th>#</th><th title="Posun oproti NHL poradiu">Δ</th><th>Tím</th>
+          <th>#</th><th title="O koľko miest je tím vyššie (▲) alebo nižšie (▼) než v skutočnej tabuľke NHL">Posun</th><th>Tím</th>
           <th class="num" title="Odohrané zápasy">Z</th>
           <th class="num" title="Výhry v riadnom čase">V</th>
           <th class="num" title="Remízy po 60 minútach">R</th>
           <th class="num" title="Prehry v riadnom čase">P</th>
-          <th class="num">Skóre</th>
-          <th class="num">+/-</th>
-          <th class="num">Body</th>
-          <th class="num" title="Skutočné NHL body">NHL body</th>
+          <th class="num" title="Strelené : inkasované góly">Skóre</th>
+          <th class="num" title="Rozdiel skóre">+/-</th>
+          <th class="num" title="Body v tejto tabuľke (výhra 2, remíza 1, prehra 0)">Body</th>
+          <th class="num" title="Skutočné body v tabuľke NHL">NHL body</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>`;
@@ -279,7 +281,7 @@
     const groups = {};
     teams.forEach(t => (groups[t[view]] ??= []).push(t));
     el.innerHTML = Object.keys(groups).sort()
-      .map(name => renderTable(view === "conference" ? `${name} Conference` : `${name} Division`, groups[name]))
+      .map(name => renderTable(view === "conference" ? (CONFERENCES[name] || `Konferencia ${name}`) : `Divízia ${name}`, groups[name]))
       .join("");
   }
 

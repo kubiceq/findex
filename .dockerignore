@@ -1,7 +1,7 @@
-venv/
+.git/
+.github/
 .idea/
-data/
+venv/
 __pycache__/
+data/
 *.zip
-*_rendered.html
-cache.json

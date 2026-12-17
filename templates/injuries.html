@@ -143,7 +143,7 @@
     <h1>F-Index</h1>
     <nav>
       <a href="/">F-Index</a>
-      <a href="/standings">Tabuľka bez remíz</a>
+      <a href="/standings">Tabuľka bez predĺžení</a>
       <a href="/injuries" class="active">Zranení</a>
       <a href="/goalies">Brankári</a>
     </nav>
@@ -154,8 +154,10 @@
 <main>
 
   <div class="intro">
-    <p><strong>Koľko platov sedí na tribúne.</strong> Pre každý tím súčet cap hitov všetkých zranených hráčov a jeho podiel na platovom strope ligy. Klikni na tím pre zoznam hráčov.</p>
-    <p>Zranenia: ESPN (IR, mimo hry, day-to-day) + CapWages (IR / LTIR). Cap hit: CapWages, aktuálna sezóna, po odpočítaní platu, ktorý drží iný klub. „Dlhodobo“ = IR, LTIR a SOIR.</p>
+    <p><strong>Koľko peňazí sedí na tribúne.</strong> Pre každý tím: koľko má zranených hráčov, koľko spolu zarábajú a akú časť platového stropu ligy to je. Klikni na tím pre zoznam hráčov.</p>
+    <p><strong>Plat</strong> = cap hit, teda suma, ktorou sa hráč v tejto sezóne započítava do platového stropu tímu (bez časti, ktorú platí iný klub).
+      <strong>Dlhodobo</strong> = hráči na IR (zoznam zranených), LTIR (dlhodobý zoznam zranených) alebo SOIR (zranení od začiatku sezóny).
+      Zdroje: zranenia ESPN a CapWages, platy CapWages.</p>
   </div>
 
   <div class="table-wrap">
@@ -165,10 +167,10 @@
         <th>#</th>
         <th>Tím</th>
         <th class="num sortable" data-sort="count">Zranení</th>
-        <th class="num sortable" data-sort="injuredCap" title="Súčet cap hitov všetkých zranených hráčov tímu">Cap hit zranených</th>
-        <th class="num sortable" data-sort="longCap" title="Len hráči na IR / LTIR / SOIR">z toho dlhodobo</th>
-        <th class="num sortable" data-sort="pctCap" title="Cap hit zranených ÷ platový strop ligy">% stropu</th>
-        <th class="num sortable" data-sort="capSpace" title="Voľné miesto pod stropom podľa CapWages">Cap space</th>
+        <th class="num sortable" data-sort="injuredCap" title="Súčet platov (cap hit) všetkých zranených hráčov tímu">Platy zranených</th>
+        <th class="num sortable" data-sort="longCap" title="Len hráči na IR, LTIR alebo SOIR">z toho dlhodobo</th>
+        <th class="num sortable" data-sort="pctCap" title="Platy zranených ÷ platový strop ligy">% stropu</th>
+        <th class="num sortable" data-sort="capSpace" title="Koľko peňazí môže tím ešte minúť pod platovým stropom (podľa CapWages)">Voľné pod stropom</th>
       </tr>
       </thead>
       <tbody id="teams-tbody"></tbody>
@@ -203,7 +205,9 @@
              "Out": "OUT", "Day-To-Day": "DTD" }[p.status] || "OUT";
   }
 
-  const STATUS_LABEL = { LTIR: "LTIR", SOIR: "SOIR", IR: "IR", OUT: "Mimo", DTD: "Day-to-day" };
+  const STATUS_LABEL = { LTIR: "LTIR", SOIR: "SOIR", IR: "IR", OUT: "Mimo hry", DTD: "Neistý" };
+  const STATUS_TIP = { LTIR: "Dlhodobý zoznam zranených (min. 10 zápasov a 24 dní)", SOIR: "Zranený od začiatku sezóny",
+                      IR: "Zoznam zranených (min. 7 dní)", OUT: "Mimo hry, bez určeného návratu", DTD: "Day-to-day: o štarte sa rozhoduje zo dňa na deň" };
 
   function fmtDate(d) {
     if (!d) return '<span class="na">—</span>';
@@ -229,7 +233,7 @@
     const rows = t.players.map(p => `<tr title="${esc(p.comment)}">
       <td><strong>${esc(p.name)}</strong></td>
       <td class="muted">${esc(p.pos)}</td>
-      <td><span class="status ${p.code}">${STATUS_LABEL[p.code]}</span></td>
+      <td><span class="status ${p.code}" title="${STATUS_TIP[p.code]}">${STATUS_LABEL[p.code]}</span></td>
       <td>${esc(p.injury) || '<span class="na">—</span>'}</td>
       <td class="num">${fmtDate(p.since)}</td>
       <td class="num">${fmtDate(p.returnDate)}</td>
@@ -238,9 +242,9 @@
       <td class="note">${esc(p.comment)}</td>
     </tr>`).join("");
     return `<div class="table-wrap players"><table>
-      <thead><tr><th>Hráč</th><th>Poz.</th><th>Status</th><th>Zranenie</th>
+      <thead><tr><th>Hráč</th><th>Poz.</th><th>Stav</th><th>Zranenie</th>
         <th class="num">Od</th><th class="num" title="Odhadovaný návrat podľa ESPN">Návrat</th>
-        <th class="num">Cap hit</th><th class="num">% stropu</th><th>Poznámka</th></tr></thead>
+        <th class="num" title="Cap hit: suma, ktorou sa hráč započítava do platového stropu">Plat</th><th class="num">% stropu</th><th>Poznámka</th></tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><td colspan="6">Spolu (${t.players.length})</td>
         <td class="num">${money(t.injuredCap)}</td><td class="num">${pct(t.pctCap)}</td><td></td></tr></tfoot>

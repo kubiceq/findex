@@ -16,4 +16,5 @@ RUN chmod 0644 /etc/cron.d/findex && crontab /etc/cron.d/findex
 
 EXPOSE 5000
 
-CMD cron; python fetcher.py; exec python app.py
+# cron sťahuje dáta každé 2 h; pri štarte sa stiahnu hneď, potom beží web
+CMD ["sh", "-c", "cron; python fetcher.py; exec python app.py"]

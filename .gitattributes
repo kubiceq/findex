@@ -1,0 +1,4 @@
+# skripty a súbory pre Linux kontajner vždy s LF, inak ich bash/cron nevie spustiť
+*.sh       text eol=lf
+crontab.txt text eol=lf
+Dockerfile text eol=lf

@@ -199,13 +199,13 @@ def api_goalies():
 
 # ---------------------------------------------------------------- F-Index API (server-side)
 
-HISTORY_DIR = os.path.join(DATA_DIR, "history")
+HISTORY_DIR = os.path.join(BASE_DIR, "history")
 _history = {}   # season -> (mtime, teams)
 _timeline = {}  # (season, mtime, stats) -> payload
 
 
 def season_teams(season):
-    """Raw team game logs for a season: the live cache or data/history/<season>.json."""
+    """Raw team game logs for a season: the live cache or history/<season>.json."""
     load_cache()
     if not season or season == cache.get("season"):
         return cache.get("season"), cache.get("teams")

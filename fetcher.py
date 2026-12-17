@@ -14,7 +14,7 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 CACHE_FILE = os.path.join(DATA_DIR, "cache.json")
 INJURIES_FILE = os.path.join(DATA_DIR, "injuries.json")
 CAPWAGES_FILE = os.path.join(DATA_DIR, "capwages.json")
-HISTORY_DIR = os.path.join(DATA_DIR, "history")
+HISTORY_DIR = os.path.join(BASE_DIR, "history")
 NHL_BASE = "https://api.nhle.com/stats/rest/en"
 ESPN_INJURIES = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries"
 CAPWAGES_TEAM = "https://capwages.com/teams/{}"
@@ -122,7 +122,7 @@ def ratio(num, den):
 
 
 def main(season=None):
-    """No season: the current one into cache.json (+ injuries). With a season: data/history/<season>.json."""
+    """No season: the current one into cache.json (+ injuries). With a season: history/<season>.json."""
     os.makedirs(DATA_DIR, exist_ok=True)
     history = season is not None
     season = season or current_season()
@@ -343,5 +343,5 @@ def fetch_injuries(season, nhl_teams):
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--season", help="past season like 20242025 -> data/history/<season>.json")
+    ap.add_argument("--season", help="past season like 20242025 -> history/<season>.json")
     main(ap.parse_args().season)

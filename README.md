@@ -1,94 +1,94 @@
-# F Index — Setup Guide
+# F-Index
 
-## Directory Structure
-```
-/opt/findex/
-├── app.py
-├── fetcher.py
-├── requirements.txt
-├── data/             # auto-created, stores cache.json
-└── templates/
-    └── index.html
-```
+Rebríček tímov NHL podľa štyroch vecí, ktoré rozhodujú tesné zápasy:
 
-## 1. Install dependencies
+| Stĺpec | Čo meria | Skratka |
+|---|---|---|
+| **Presilovky** | koľko presiloviek tím premení na gól | PP% |
+| **Oslabenia** | koľko oslabení tím ubráni bez gólu | PK% |
+| **Obraty** | ako často tím vyhrá, keď po 1. alebo 2. tretine prehráva | Trail W% |
+| **Brankári** | koľko striel na bránu chytia brankári tímu | SV% |
+
+V každom stĺpci sa tímy zoradia od najlepšieho (1.) po najhoršieho. **F-Index skóre** je priemer týchto poradí:
+čím nižšie, tým lepšie. Dá sa počítať za celú sezónu alebo za posledných 15, 10 či 5 zápasov.
+
+Ďalšie stránky:
+- **Tabuľka bez predĺžení**: tabuľka NHL, v ktorej je zápas nerozhodnutý po 60 minútach remízou (1 bod pre oba tímy).
+- **Zranení**: koľko zranených hráčov má každý tím a koľko z platového stropu na nich sedí.
+- **Brankári**: všetci brankári tímu a ich posledné štarty.
+
+## Zdroje dát
+
+| Zdroj | Na čo | Cena |
+|---|---|---|
+| NHL API (`api.nhle.com`, `api-web.nhle.com`) | všetky štatistiky, tabuľka, brankári | zadarmo, bez kľúča |
+| ESPN (`site.api.espn.com`) | zoznam zranených | zadarmo, bez kľúča |
+| CapWages (`capwages.com`) | platy (cap hit), IR/LTIR | zadarmo; čítajú sa dáta z ich webu, takže sa to môže pokaziť, keď web zmenia |
+
+`fetcher.py` sťahuje dáta každé 2 hodiny (CapWages najviac raz za 6 h) do priečinka `data/`.
+
+## Ako spustiť
+
+### Na serveri (odporúčané)
+
+Na akomkoľvek Linuxe stačí jeden príkaz:
+
 ```bash
+curl -fsSL https://raw.githubusercontent.com/kubiceq/findex/main/deploy.sh | bash
+```
+
+Skript:
+1. nainštaluje Docker, ak chýba (potom sa treba odhlásiť, prihlásiť a príkaz spustiť znova),
+2. vytvorí priečinok `~/findex` a stiahne doň `docker-compose.yml`,
+3. spustí findex a Watchtower.
+
+Findex potom beží na `http://<ip-servera>:8146`. Dáta sa stiahnu pri prvom štarte, trvá to asi minútu.
+Ten istý príkaz slúži aj na aktualizáciu alebo opravu inštalácie.
+
+Bez skriptu, ručne:
+```bash
+mkdir -p ~/findex/data && cd ~/findex
+curl -fsSLO https://raw.githubusercontent.com/kubiceq/findex/main/docker-compose.yml
+docker compose up -d
+```
+
+### Ako sa nasadzujú nové verzie
+
+```
+git push do main  →  GitHub Actions zostaví image ghcr.io/kubiceq/findex:latest
+                  →  Watchtower na serveri ho do 5 minút stiahne a findex reštartuje
+```
+
+Na serveri nie je kód, iba `docker-compose.yml` a priečinok `data/`. Nič sa nekopíruje ručne:
+stačí pushnúť do `main`. Presun na iný server = spustiť inštalačný príkaz tam a starý vypnúť.
+
+Užitočné príkazy (v `~/findex`):
+```bash
+docker compose logs -f findex                  # logy
+docker compose exec findex python fetcher.py   # stiahnuť dáta hneď
+docker compose pull && docker compose up -d    # nová verzia hneď, bez čakania na Watchtower
+docker compose down                            # vypnúť
+```
+
+### Na PC (vývoj, bez Dockera)
+
+```bash
+git clone https://github.com/kubiceq/findex.git && cd findex
 pip install -r requirements.txt
+python fetcher.py      # stiahne dáta do data/
+python app.py          # http://localhost:5000
 ```
 
-## 2. Initial data fetch
-```bash
-python fetcher.py
-```
+Uzavreté sezóny sú uložené v gite v priečinku `history/` (sú súčasťou image).
+Pridanie novej: `python fetcher.py --season 20262027`, potom commit a push.
 
-## 3. Run the web app (dev mode)
-```bash
-python app.py
-# Visit: http://localhost:5000
-```
+## API (rovnaké čísla ako na stránke)
 
-## 4. Run as systemd service (production)
-
-Copy files:
-```bash
-sudo mkdir -p /opt/findex/templates /opt/findex/data
-sudo useradd -r -s /bin/false findex
-sudo cp app.py fetcher.py requirements.txt /opt/findex/
-sudo cp templates/index.html /opt/findex/templates/
-sudo chown -R findex:findex /opt/findex
-sudo pip install -r /opt/findex/requirements.txt
-```
-
-Install services:
-```bash
-sudo cp findex-web.service /etc/systemd/system/
-sudo cp findex-fetcher.service /etc/systemd/system/
-sudo cp findex-fetcher.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now findex-web.service
-sudo systemctl enable --now findex-fetcher.timer
-```
-
-## 5. Debug / Check cache
-```bash
-# View raw cache
-cat /opt/findex/data/cache.json | python -m json.tool | head -100
-
-# Manual fetch (force)
-python fetcher.py
-
-# App logs
-sudo journalctl -u findex-web -f
-
-# Fetcher logs
-sudo journalctl -u findex-fetcher -f
-```
-
-## API Calls Made
-Per-game rows (`isGame=true`, one row per team-game) so the UI can compute any window:
-- `api.nhle.com/stats/rest/en/team/summary` — date, opponent, result, GF/GA
-- `api.nhle.com/stats/rest/en/team/powerplay` — PP goals / opportunities
-- `api.nhle.com/stats/rest/en/team/penaltykill` — PP goals against / times shorthanded
-- `api.nhle.com/stats/rest/en/team/leadingtrailing` — wins / games when trailing after P1, P2
-- `api.nhle.com/stats/rest/en/goalie/summary` — saves / shots against per team-game
-
-Injuries page (`/injuries`, written to `data/injuries.json`):
-- `site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries` — current injury list
-- `capwages.com/teams/<slug>` — cap hits + IR/LTIR status from the page's `__NEXT_DATA__`
-  JSON; re-scraped at most every 6 h (`data/capwages.json`).
-
-## Last N games
-The F-Index page has a Season / Last 15 / 10 / 5 switch (also `/?n=5`). All windows are
-computed in the browser from each team's per-game rows; season totals match the NHL aggregates.
-
-## F-Index API (server-side, same numbers as the page)
-`findex_calc.py` is a 1:1 port of the page's `windowStats` / `computeFIndex` / Δ / sparkline logic.
-- `GET /api/findex?n=0|5|10|15&stats=pp,pk,sv,tr&asof=YYYY-MM-DD&season=20242025`
-  teams in F-Index order: rank, score, stat values + ranks, `delta` (Δ like the page), `spark`
-  (rank over the last 10 games), `trend` (ranks gained per game), `form` for the last 5/10/15
-  games (W/OTL/L, 2-1-0 points, goals, home/away split), plus `movers`. `asof` uses only games
-  played before that day.
-- `GET /api/findex/movers?n=&asof=&season=` biggest risers / fallers (top 5).
-- `GET /api/findex/timeline?season=` compact snapshot before every game day, windows 0/5/10/15
-  (~4.7 MB per season, cached in memory).
-Past seasons: `python fetcher.py --season 20242025` writes `data/history/20242025.json`.
+`findex_calc.py` počíta F-Index na serveri presne ako stránka.
+- `GET /api/findex?n=0|5|10|15&stats=pp,pk,sv,tr&asof=YYYY-MM-DD&season=20242025`:
+  tímy v poradí F-Indexu, skóre, hodnoty a poradia štatistík, `delta` (posun), `spark` (poradie
+  za posledných 10 zápasov), `trend`, `form` (výsledky za posledných 5/10/15 zápasov) a `movers`.
+  `asof` použije iba zápasy odohrané pred týmto dňom.
+- `GET /api/findex/movers?n=&asof=&season=`: 5 tímov s najväčším zlepšením a prepadom.
+- `GET /api/findex/timeline?season=`: stav pred každým hracím dňom sezóny pre obdobia 0/5/10/15.
+- `GET /api/data`, `/api/standings?season=`, `/api/goalies?team=&season=`, `/api/injuries`, `/api/seasons`.
