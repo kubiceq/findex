@@ -4,6 +4,7 @@ import os
 import re
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 NHL_HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; findex-bot/1.0)"}
@@ -15,7 +16,7 @@ CACHE_FILE = os.path.join(DATA_DIR, "cache.json")
 INJURIES_FILE = os.path.join(DATA_DIR, "injuries.json")
 CAPWAGES_FILE = os.path.join(DATA_DIR, "capwages.json")
 HISTORY_DIR = os.path.join(BASE_DIR, "history")
-NHL_BASE = "https://api.nhle.com/stats/rest/en"
+NHL_WEB = "https://api-web.nhle.com/v1"
 ESPN_INJURIES = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries"
 CAPWAGES_TEAM = "https://capwages.com/teams/{}"
 CAPWAGES_TTL = 6 * 3600  # 32 pages x ~1.3 MB, no need to scrape every 2h run
@@ -41,80 +42,130 @@ def fetch_teams():
     return {t["teamAbbrev"]["default"]: t["teamName"]["default"] for t in r.json().get("standings", [])}
 
 
-def fetch_all_abbrevs():
-    """Every franchise the NHL ever listed: normalized full name -> triCode (covers ARI, old names)."""
-    r = requests.get(f"{NHL_BASE}/team", headers=NHL_HEADERS, timeout=15)
-    r.raise_for_status()
-    return {norm(t["fullName"]): t["triCode"] for t in r.json().get("data", []) if t.get("triCode")}
+def get_json(url, timeout=30, tries=3):
+    for i in range(tries):
+        try:
+            r = requests.get(url, headers=NHL_HEADERS, timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException:
+            if i == tries - 1:
+                raise
+            time.sleep(2 * (i + 1))
 
 
-def fetch_games(report, season, kind="team"):
-    """One row per team-game (or goalie-game) for the regular season."""
-    url = (
-        f"{NHL_BASE}/{kind}/{report}"
-        f"?isAggregate=false&isGame=true&start=0&limit=-1"
-        f"&cayenneExp=gameTypeId%3D2%20and%20seasonId%3D{season}"
-    )
-    r = requests.get(url, headers=NHL_HEADERS, timeout=60)
-    r.raise_for_status()
-    return r.json().get("data", [])
+def fetch_schedule(season, abbrevs):
+    """All finished regular-season games of the season, from every club's schedule: gameId -> game."""
+    games = {}
+    for abbrev in sorted(abbrevs):
+        for g in get_json(f"{NHL_WEB}/club-schedule-season/{abbrev}/{season}").get("games", []):
+            if g.get("gameType") == 2 and g.get("gameState") in ("OFF", "FINAL"):
+                games[g["id"]] = g
+    return games
 
 
-def by_team_game(rows):
-    return {(r["teamId"], r["gameId"]): r for r in rows}
+def fetch_game_detail(game_id):
+    """What the schedule lacks, per side: PP goals/chances, goals by period, goalie saves/shots."""
+    rr = get_json(f"{NHL_WEB}/gamecenter/{game_id}/right-rail")
+    box = get_json(f"{NHL_WEB}/gamecenter/{game_id}/boxscore")
+    stats = {s["category"]: s for s in rr.get("teamGameStats", [])}
+    out = {}
+    for side in ("home", "away"):
+        pp = str((stats.get("powerPlay") or {}).get(f"{side}Value") or "0/0")
+        goals, chances = (int(x) for x in pp.split("/"))
+        goalies = box.get("playerByGameStats", {}).get(f"{side}Team", {}).get("goalies", [])
+        out[side] = {
+            "ppG": goals,
+            "ppO": chances,
+            # goals in the 1st and 2nd period, to know who trailed after them
+            "byPeriod": [p.get(side) or 0 for p in rr.get("linescore", {}).get("byPeriod", [])
+                         if p["periodDescriptor"]["number"] <= 2],
+            "sv": sum(g.get("saves") or 0 for g in goalies),
+            "sa": sum(g.get("shotsAgainst") or 0 for g in goalies),
+        }
+    return out
 
 
-def game_result(s):
-    if s.get("wins"):
-        return "W"
-    return "OTL" if s.get("otLosses") else "L"
+def load_details(season, game_ids):
+    """Per-game details, cached in data/games_<season>.json: a finished game never changes."""
+    path = os.path.join(DATA_DIR, f"games_{season}.json")
+    details = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            details = json.load(f)
+    missing = [gid for gid in game_ids if str(gid) not in details]
+    print(f"  -> Game details: {len(game_ids) - len(missing)} cached, fetching {len(missing)}...")
+    failed = 0
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futures = {ex.submit(fetch_game_detail, gid): gid for gid in missing}
+        for fut in futures:
+            try:
+                details[str(futures[fut])] = fut.result()
+            except Exception as e:
+                failed += 1
+                print(f"  !! Game {futures[fut]}: {e}")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(details, f)
+    if failed:
+        print(f"  !! {failed} games failed, they are retried on the next run.")
+    return details
 
 
-def build_game_logs(season):
+def build_game_logs(season, abbrevs):
     """Per team, the list of games (oldest first) with the raw counts behind each F-Index stat."""
-    print("  -> Fetching per-game summary...")
-    summary = fetch_games("summary", season)
-    print(f"  <- Got {len(summary)} team-games.")
-    pp = by_team_game(fetch_games("powerplay", season))
-    pk = by_team_game(fetch_games("penaltykill", season))
-    lt = by_team_game(fetch_games("leadingtrailing", season))
-
-    print("  -> Fetching per-game goalie saves...")
-    goalie = {}
-    for g in fetch_games("summary", season, kind="goalie"):
-        key = (g.get("teamAbbrev"), g["gameId"])
-        sv, sa = goalie.get(key, (0, 0))
-        goalie[key] = (sv + (g.get("saves") or 0), sa + (g.get("shotsAgainst") or 0))
+    print("  -> Fetching club schedules...")
+    schedule = fetch_schedule(season, abbrevs)
+    print(f"  <- {len(schedule)} finished games.")
+    details = load_details(season, list(schedule))
 
     teams = {}
-    for s in summary:
-        key = (s["teamId"], s["gameId"])
-        p, k, l = pp.get(key, {}), pk.get(key, {}), lt.get(key, {})
-        # trailing after the 1st or 2nd period, both samples pooled (as before)
-        trail_w = trail_n = 0
-        for per in (1, 2):
-            w = l.get(f"winsTrailPeriod{per}") or 0
-            trail_w += w
-            trail_n += w + (l.get(f"lossTrailPeriod{per}") or 0) + (l.get(f"otLossTrailPeriod{per}") or 0) \
-                + (l.get(f"tiesTrailPeriod{per}") or 0)
-        teams.setdefault(s["teamId"], {"teamFullName": s.get("teamFullName"), "games": []})["games"].append({
-            "gameId": s["gameId"],
-            "date":   s.get("gameDate"),
-            "opp":    s.get("opponentTeamAbbrev"),
-            "home":   s.get("homeRoad") == "H",
-            "res":    game_result(s),
-            "gf":     s.get("goalsFor") or 0,
-            "ga":     s.get("goalsAgainst") or 0,
-            "ppG":    p.get("powerPlayGoalsFor") or 0,
-            "ppO":    p.get("ppOpportunities") or 0,
-            "pkGA":   k.get("ppGoalsAgainst") or 0,
-            "pkTS":   k.get("timesShorthanded") or 0,
-            "trW":    trail_w,
-            "trN":    trail_n,
-        })
+    for gid, g in schedule.items():
+        d = details.get(str(gid))
+        if not d:
+            continue
+        last = (g.get("gameOutcome") or {}).get("lastPeriodType")
+        for side, opp_side in (("home", "away"), ("away", "home")):
+            team, opp = g[f"{side}Team"], g[f"{opp_side}Team"]
+            me, them = d[side], d[opp_side]
+            gf, ga = team.get("score") or 0, opp.get("score") or 0
+            res = "W" if gf > ga else "OTL" if last in ("OT", "SO") else "L"
+            if last == "SO":  # the schedule credits the shootout winner a goal, NHL stats don't
+                gf, ga = (gf - 1, ga) if res == "W" else (gf, ga - 1)
+            # trailing after the 1st or 2nd period, both samples pooled
+            trail_w = trail_n = 0
+            for per in (1, 2):
+                if sum(me["byPeriod"][:per]) < sum(them["byPeriod"][:per]):
+                    trail_n += 1
+                    trail_w += res == "W"
+            name = f'{team["placeName"]["default"]} {team["commonName"]["default"]}'
+            teams.setdefault(team["id"], {"teamAbbrev": team["abbrev"], "teamFullName": name, "games": []})
+            teams[team["id"]]["games"].append({
+                "gameId": gid,
+                "date":   g.get("gameDate"),
+                "opp":    opp["abbrev"],
+                "home":   side == "home",
+                "res":    res,
+                "gf":     gf,
+                "ga":     ga,
+                "ppG":    me["ppG"],
+                "ppO":    me["ppO"],
+                "pkGA":   them["ppG"],
+                "pkTS":   them["ppO"],
+                "trW":    trail_w,
+                "trN":    trail_n,
+                "sv":     me["sv"],
+                "sa":     me["sa"],
+            })
     for t in teams.values():
         t["games"].sort(key=lambda g: (g["date"] or "", g["gameId"]))
-    return teams, goalie
+    return teams
+
+
+def season_abbrevs(season):
+    """Clubs that played in a season (past seasons: ARI, old names), from its final standings."""
+    end = next(s["standingsEnd"] for s in get_json(f"{NHL_WEB}/standings-season")["seasons"]
+               if str(s["id"]) == str(season))
+    return {t["teamAbbrev"]["default"] for t in get_json(f"{NHL_WEB}/standings/{end}").get("standings", [])}
 
 
 def ratio(num, den):
@@ -129,23 +180,22 @@ def main(season=None):
     print(f"=== Fetching NHL data for season {season} ===")
 
     if history:
-        name_to_abbrev = fetch_all_abbrevs()
+        nhl_teams = {}
+        abbrevs = season_abbrevs(season)
     else:
         nhl_teams = fetch_teams()
-        name_to_abbrev = {norm(n): a for a, n in nhl_teams.items()}
-    logs, goalie = build_game_logs(season)
+        abbrevs = set(nhl_teams)
+    logs = build_game_logs(season, abbrevs)
 
     teams = []
     for team_id, t in logs.items():
-        abbrev = name_to_abbrev.get(norm(t["teamFullName"] or ""), "")
+        abbrev = t["teamAbbrev"]
         games = t["games"]
-        for g in games:
-            g["sv"], g["sa"] = goalie.get((abbrev, g["gameId"]), (0, 0))
         tot = lambda f: sum(g[f] for g in games)
         teams.append({
             "teamId":       team_id,
             "teamAbbrev":   abbrev,
-            "teamFullName": t["teamFullName"] or abbrev,
+            "teamFullName": nhl_teams.get(abbrev) or t["teamFullName"],
             # season totals, same definitions as the per-window numbers in the UI
             "ppPct":        ratio(tot("ppG"), tot("ppO")),
             "pkPct":        1 - ratio(tot("pkGA"), tot("pkTS")) if tot("pkTS") else None,

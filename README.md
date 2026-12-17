@@ -21,11 +21,14 @@ V každom stĺpci sa tímy zoradia od najlepšieho (1.) po najhoršieho. **F-Ind
 
 | Zdroj | Na čo | Cena |
 |---|---|---|
-| NHL API (`api.nhle.com`, `api-web.nhle.com`) | všetky štatistiky, tabuľka, brankári | zadarmo, bez kľúča |
+| NHL API (`api-web.nhle.com`) | všetky štatistiky, tabuľka, brankári | zadarmo, bez kľúča |
 | ESPN (`site.api.espn.com`) | zoznam zranených | zadarmo, bez kľúča |
 | CapWages (`capwages.com`) | platy (cap hit), IR/LTIR | zadarmo; čítajú sa dáta z ich webu, takže sa to môže pokaziť, keď web zmenia |
 
 `fetcher.py` sťahuje dáta každé 2 hodiny (CapWages najviac raz za 6 h) do priečinka `data/`.
+Pre F-Index zoberie rozpis zápasov všetkých tímov a pri každom odohranom zápase jeho detail
+(presilovky, góly po tretinách, zákroky brankárov). Detaily sa ukladajú do `data/games_<sezóna>.json`,
+takže pri ďalšom behu sa sťahujú iba nové zápasy. Prvý beh trvá pár minút.
 
 ## Ako spustiť
 
