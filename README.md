@@ -85,6 +85,24 @@ python app.py          # http://localhost:5000
 Uzavreté sezóny sú uložené v gite v priečinku `history/` (sú súčasťou image).
 Pridanie novej: `python fetcher.py --season 20262027`, potom commit a push.
 
+## Kontrola dát
+
+```bash
+python tests/verify_data.py                          # lokálny findex
+python tests/verify_data.py http://192.168.0.89:8146  # server
+```
+
+Porovná dáta F-Indexu s verejnými zdrojmi a skončí chybou, ak niečo nesedí:
+- oficiálna tabuľka NHL (zápasy, výhry, prehry, góly, doma/vonku), aj pre všetky uzavreté sezóny,
+- ESPN zápas po zápase (iný poskytovateľ): výsledok, skóre po tretinách, presilovky, oslabenia, zákroky,
+- záznam priebehu zápasov NHL (play-by-play) tam, kde sa NHL a ESPN líšia,
+- výpočet F-Indexu: nezávislý prepočet aj JavaScript zo stránky (treba Node.js) proti `/api/findex`.
+
+Známe rozdiely, ktoré nie sú chyba:
+- **Nájazdy:** tabuľka NHL aj skóre ESPN pripisujú víťazovi nájazdov gól navyše, štatistiky zápasov nie.
+- **Strely:** ESPN počíta aj strely do prázdnej bránky, NHL ich brankárovi nepočíta.
+- **Zákroky:** ESPN má v niekoľkých zápasoch o 1 zákrok menej, play-by-play NHL potvrdzuje findex.
+
 ## API (rovnaké čísla ako na stránke)
 
 `findex_calc.py` počíta F-Index na serveri presne ako stránka.
